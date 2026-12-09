@@ -115,9 +115,11 @@ nav.tabs a.on{color:var(--ink);border-color:var(--ink)}
 .blk h3{margin:22px 0 6px;font-size:22px}
 .ni{width:100%;min-width:0;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 8px;font-size:16px}
 .pe{display:grid;gap:4px}
-.ed .row{cursor:default}.ed .row:hover{background:none}
-#editN[aria-pressed=true]{background:var(--y);color:#111;border-color:var(--y)}
-.hint{font-size:14px;color:var(--mut);margin:0 0 8px}.hint:empty{display:none}
+.row.editing{cursor:default;background:color-mix(in srgb,var(--y) 14%,transparent)}
+.act{display:flex;align-items:center;gap:6px}
+.pen{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mut);display:grid;place-items:center;padding:0}
+.pen:hover{color:var(--ink)}.pen.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.pen svg{width:17px;height:17px}
 .rd{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
 .rd header{display:flex;justify-content:space-between;padding:8px 14px;font-weight:600;border-bottom:1px solid var(--line);font-size:15px}
 .rd header span{color:var(--mut);font-weight:500}.rd header .tag{margin-left:8px}
@@ -125,6 +127,7 @@ nav.tabs a.on{color:var(--ink);border-color:var(--ink)}
 .row:hover{background:color-mix(in srgb,var(--line) 35%,transparent)}
 .row.on{box-shadow:inset 4px 0 0 var(--y)}
 .act{justify-self:end}
+@media(max-width:600px){.act{justify-content:flex-end}}
 .go{border:0;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700;padding:8px 16px;min-height:38px;font-size:14px}
 .tag{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px;font:700 13px Barlow,sans-serif;white-space:nowrap}
 .tag.live{background:var(--y);color:#111}.tag.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#e11d48;animation:pulse 1.2s infinite}
@@ -141,8 +144,8 @@ mark{background:var(--y);color:#111;border-radius:3px;padding:0 2px}
 .empty{color:var(--mut);padding:20px 0}
 </style>
 <section class="view" id="v-schedule">
-  <div class="tools"><input id="q" type="search" placeholder="Find a player, e.g. Farah" aria-label="Find a player"><button class="btn" id="editN" aria-pressed="false">Edit names</button><span id="qn" class="st"></span></div>
-  <p class="hint" id="eh"></p><div id="sched"></div>
+  <div class="tools"><input id="q" type="search" placeholder="Find a player, e.g. Farah" aria-label="Find a player"><span id="qn" class="st"></span></div>
+  <div id="sched"></div>
 </section>
 
 <style>
@@ -332,35 +335,38 @@ $("cards").addEventListener("change",e=>{const i=e.target;if(i.matches(".sc inpu
 $("cards").addEventListener("focusin",e=>{if(e.target.matches(".sc input"))e.target.select()});
 
 function hl(t,q){const e=esc(t);if(!q)return e;const i=t.toLowerCase().indexOf(q);if(i<0)return e;return esc(t.slice(0,i))+"<mark>"+esc(t.slice(i,i+q.length))+"</mark>"+esc(t.slice(i+q.length))}
-let editN=false;
-const who=(a,q)=>editN?`<span class="pe">${a.map(c=>`<input class="ni" data-k="${c}" value="${esc(nm(c))}" maxlength="40" aria-label="Name for ${c}">`).join("")}</span>`:hl(pair(a),q);
+let editId=null;
+const PEN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const TICK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const who=(a,q,m)=>editId===m.id?`<span class="pe">${a.map(c=>`<input class="ni" data-k="${c}" value="${esc(nm(c))}" maxlength="40" aria-label="Name for ${c}">`).join("")}</span>`:hl(pair(a),q);
 function sched(){
   const q=$("q").value.trim().toLowerCase();let n=0,out="";
-  $("sched").classList.toggle("ed",editN);$("editN").textContent=editN?"Done":"Edit names";$("editN").setAttribute("aria-pressed",editN);
-  $("eh").textContent=editN?"Type a new name and it updates everywhere for everyone. The same player appears in many games; changing one changes them all.":"";
+
   for(let b=1;b<=5;b++){out+=`<div class="blk"><h3>Block ${b}</h3>`;
     for(let r=b*4-3;r<=b*4;r++){const rm=M.filter(m=>m.r===r&&(!q||[...m.A,...m.B].some(c=>nm(c).toLowerCase().includes(q))));if(!rm.length)continue;n+=rm.length;
       const lv=M.filter(m=>m.r===r&&stt(m)==="live").length;
       out+=`<div class="rd"><header><span style="color:var(--ink);font-weight:600">Round ${r}${lv?`<span class="tag live">${lv} live</span>`:""}</span><span>${esc(rm[0].type)}</span></header>`+rm.map(m=>{const s=S[m.id],w=winner(m),k=stt(m);
-        return`<div class="row ${k==="live"?"on":""}" data-r="${r}" role="link" tabindex="0" aria-label="Open round ${r} court ${m.c}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${who(m.A,q)}</span>
-        <span class="s ${k==="live"?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${who(m.B,q)}</span>
-        <span class="act">${k==="idle"&&!ro?`<button class="go" data-start="${m.id}">Start</button>`:tag(m)}</span></div>`}).join("")+`</div>`}
+        return`<div class="row ${k==="live"?"on":""} ${editId===m.id?"editing":""}" data-r="${r}" role="link" tabindex="0" aria-label="Open round ${r} court ${m.c}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${who(m.A,q,m)}</span>
+        <span class="s ${k==="live"?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${who(m.B,q,m)}</span>
+        <span class="act"><button class="pen ${editId===m.id?"on":""}" data-pen="${m.id}" aria-label="${editId===m.id?"Done editing names":"Edit player names"}, round ${r} court ${m.c}" title="${editId===m.id?"Done":"Edit names"}">${editId===m.id?TICK:PEN}</button>${k==="idle"&&!ro?`<button class="go" data-start="${m.id}">Start</button>`:tag(m)}</span></div>`}).join("")+`</div>`}
     out+="</div>"}
   $("sched").innerHTML=n?out:`<p class="empty">No games match “${esc(q)}”.</p>`;
   $("qn").textContent=q?`${n} games`:"";
 }
 $("q").addEventListener("input",()=>sched());
 $("sched").addEventListener("click",e=>{const st=e.target.closest("[data-start]");if(st){edit(st.dataset.start,{s:Date.now(),fin:false});return}
-  if(editN)return;
+  const pn=e.target.closest("[data-pen]");if(pn){const id=pn.dataset.pen;editId=editId===id?null:id;render(true);
+    if(editId)document.querySelector(`.row.editing .ni`)?.focus();return}
+  if(e.target.closest(".row.editing"))return;
   const b=e.target.closest(".row");if(b){go(+b.dataset.r);location.hash="#courts"}});
-$("editN").onclick=()=>{editN=!editN;render(true)};
 $("sched").addEventListener("input",e=>{const i=e.target;if(!i.matches(".ni"))return;
   document.querySelectorAll(`.ni[data-k="${i.dataset.k}"]`).forEach(o=>{if(o!==i)o.value=i.value})});
 $("sched").addEventListener("change",e=>{const i=e.target;if(!i.matches(".ni"))return;const v=i.value.trim().slice(0,40);
   if(!v){i.value=nm(i.dataset.k);return}if(v===nm(i.dataset.k))return;
-  saveNames({...N,p:{...N.p,[i.dataset.k]:v}},t=>{$("eh").textContent=t})});
+  saveNames({...N,p:{...N.p,[i.dataset.k]:v}},()=>{});render()});
 $("sched").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".ni")){e.target.blur();return}
-  if(e.key==="Enter"&&e.target.matches(".row")&&!editN){go(+e.target.dataset.r);location.hash="#courts"}});
+  if(e.key==="Escape"&&editId){editId=null;render(true);return}
+  if(e.key==="Enter"&&e.target.matches(".row")&&!e.target.classList.contains("editing")){go(+e.target.dataset.r);location.hash="#courts"}});
 
 function stand(){
   const T=totals(),tot=T.A.w+T.B.w||1,pt=T.A.p+T.B.p||1;
