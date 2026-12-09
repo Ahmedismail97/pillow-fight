@@ -1,4 +1,4 @@
-const C="pf4-v7",CORE=["./","index.html","config.js","manifest.webmanifest","logo.jpg","icon-32.png","icon-192.png","icon-180.png"];
+const C="pf4-v8",CORE=["./","index.html","config.js","manifest.webmanifest","logo.jpg","icon-32.png","icon-192.png","icon-180.png","cards/half.jpg","cards/kitchen.jpg","cards/amputee.jpg","cards/jackpot.jpg","cards/silent.jpg","cards/2v1.jpg","cards/replay.jpg","cards/lava.jpg","cards/freeze.jpg","cards/pickpocket.jpg","cards/friendly.jpg","cards/blackmagic.jpg","cards/boss.jpg","cards/heist.jpg"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{

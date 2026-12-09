@@ -188,6 +188,7 @@ td.n{font-weight:600}
 .pw{grid-column:1/-1;margin-top:-4px}.pw:empty{display:none}
 .pc{border:1px dashed currentColor;background:none;border-radius:99px;padding:5px 11px;font:600 13px Barlow,sans-serif;color:var(--mut);min-height:32px}
 .pcs{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 6px 4px 10px;font:700 13px Barlow,sans-serif;background:var(--ink);color:var(--bg);max-width:100%}
+.pcs img{width:22px;height:31px;border-radius:4px;object-fit:cover;margin-left:-4px}
 .pcs b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pcs i{font-style:normal;font-weight:600;opacity:.75;font-size:12px}
 .pcs button{border:0;background:color-mix(in srgb,var(--bg) 25%,transparent);color:inherit;border-radius:50%;width:24px;height:24px;line-height:1;font-size:15px;padding:0}
@@ -198,9 +199,12 @@ td.n{font-weight:600}
 @media(min-width:700px){.pk{align-items:center}.sheet{border-radius:18px}}
 .sheet header{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:12px}
 .sheet h3{margin:0;font-size:26px;line-height:1.05}.sheet header p{margin:2px 0 0;color:var(--mut);font-size:14px}
-.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
-.cd{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px;display:grid;gap:6px;align-content:start}
-.cd:hover{border-color:var(--ink)}.cd.sel{outline:3px solid var(--y);border-color:var(--ink)}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+@media(max-width:400px){.cg{grid-template-columns:1fr 1fr;gap:10px}}
+.cd{position:relative;border:0;background:none;padding:0;border-radius:14px;display:grid;gap:4px;text-align:center;transition:transform .12s}
+.cd img{width:100%;height:auto;border-radius:12px;box-shadow:0 2px 10px #0003;display:block}
+.cd:hover{transform:translateY(-2px)}.cd.sel img{outline:4px solid var(--y);outline-offset:2px}
+.cd em{position:absolute;top:8px;right:8px;font:700 12px Barlow,sans-serif;font-style:normal;background:var(--y);color:#111;border-radius:99px;padding:3px 9px}
 .cd h4{margin:0;font:800 21px/1.05 "Barlow Condensed",sans-serif}
 .cd p{margin:0;font-size:14px;line-height:1.35}
 .cd .meta{display:flex;gap:6px;flex-wrap:wrap}
@@ -343,13 +347,13 @@ function sitting(r){const t=r%4;if(t===1)return"All men sit out";if(t===2)return
   return"Sitting out: "+["A","B"].map(t=>(t==="A"?N.teamA:N.teamB)+" — "+off.filter(c=>c[0]===t).map(nm).join(", ")).join(" · ")}
 
 const pcUI=(m,t)=>{const s=S[m.id]||{},c=CB[s["p"+t.toLowerCase()]];
-  if(c)return`<span class="pcs" title="${esc(c.d)}">⚡ <b>${esc(c.n)}</b><i>+${c.p}</i>${ro?"":`<button data-pcx="${m.id}|${t}" aria-label="Remove ${esc(c.n)}">×</button>`}</span>`;
+  if(c)return`<span class="pcs" title="${esc(c.d)}"><img src="cards/${c.id}.jpg" alt="" width="22" height="31"><b>${esc(c.n)}</b><i>+${c.p}</i>${ro?"":`<button data-pcx="${m.id}|${t}" aria-label="Remove ${esc(c.n)}">×</button>`}</span>`;
   return ro?"":`<button class="pc" data-pc="${m.id}|${t}">⚡ Power card</button>`};
 const used=t=>{const u={};for(const m of M){const v=S[m.id]?.["p"+t.toLowerCase()];if(v)u[v]=(u[v]||0)+1}return u};
 let pick=null;
 function openPick(id,t){pick={id,t};const m=byId[id],cur=S[id]?.["p"+t.toLowerCase()],u=used(t);
   $("pkS").textContent=`${t==="A"?N.teamA:N.teamB} · ${pair(m[t])} · Round ${m.r}, Court ${m.c}`;
-  $("pkG").innerHTML=CARDS.map(c=>`<button class="cd ${cur===c.id?"sel":""}" data-card="${c.id}"><h4>${esc(c.n)}</h4><span class="meta"><span class="k ${c.k}">${c.k==="O"?"Offensive":"Defensive"}</span><span class="k P">+${c.p} power</span></span><p>${esc(c.d)}</p>${u[c.id]?`<small>Played ${u[c.id]}× by this team</small>`:""}</button>`).join("");
+  $("pkG").innerHTML=CARDS.map(c=>`<button class="cd ${cur===c.id?"sel":""}" data-card="${c.id}" aria-label="${esc(c.n)}, ${c.k==="O"?"offensive":"defensive"}, +${c.p} power: ${esc(c.d)}"><img src="cards/${c.id}.jpg" alt="" loading="lazy" width="420" height="587">${u[c.id]?`<small>Played ${u[c.id]}× by this team</small>`:""}${cur===c.id?`<em>Selected</em>`:""}</button>`).join("");
   $("pk").hidden=false;$("pkG").querySelector(".cd")?.focus()}
 function closePick(){$("pk").hidden=true;pick=null}
 $("pkX").onclick=closePick;
@@ -426,7 +430,7 @@ function stand(){
    <div class="tc"><h3>By event</h3><table><tr><th>Event</th><th></th><th>${esc(N.teamA)}</th><th>${esc(N.teamB)}</th></tr>${cats.map((c,i)=>`<tr><td>${c}</td><td class="st">of ${max[i]}</td><td class="n">${T.A.t[i]}</td><td class="n">${T.B.t[i]}</td></tr>`).join("")}</table></div>`;
   const uA=used("A"),uB=used("B"),nA=Object.values(uA).reduce((x,y)=>x+y,0),nB=Object.values(uB).reduce((x,y)=>x+y,0);
   const rowsC=CARDS.filter(c=>uA[c.id]||uB[c.id]);
-  $("pcards").innerHTML=`<div class="tc"><h3>⚡ Power cards played</h3>${rowsC.length?`<table><tr><th>Card</th><th></th><th>${esc(N.teamA)}</th><th>${esc(N.teamB)}</th></tr>${rowsC.map(c=>`<tr><td>${esc(c.n)}</td><td class="st">+${c.p}</td><td class="n">${uA[c.id]||0}</td><td class="n">${uB[c.id]||0}</td></tr>`).join("")}<tr><td><b>Total</b></td><td></td><td class="n">${nA}</td><td class="n">${nB}</td></tr></table>`:`<p class="st">No power cards played yet. Tap ⚡ Power card on a court card when a team plays one.</p>`}</div>`;
+  $("pcards").innerHTML=`<div class="tc"><h3>⚡ Power cards played</h3>${rowsC.length?`<table><tr><th>Card</th><th></th><th>${esc(N.teamA)}</th><th>${esc(N.teamB)}</th></tr>${rowsC.map(c=>`<tr><td><img src="cards/${c.id}.jpg" alt="" width="26" height="36" style="width:26px;height:36px;border-radius:4px;vertical-align:middle;margin-right:8px">${esc(c.n)}</td><td class="st">+${c.p}</td><td class="n">${uA[c.id]||0}</td><td class="n">${uB[c.id]||0}</td></tr>`).join("")}<tr><td><b>Total</b></td><td></td><td class="n">${nA}</td><td class="n">${nB}</td></tr></table>`:`<p class="st">No power cards played yet. Tap ⚡ Power card on a court card when a team plays one.</p>`}</div>`;
   const P={};for(const c of CODES)P[c]={g:0,w:0,d:0};
   for(const m of M){const s=S[m.id],w=winner(m);if(!s||!s.fin)continue;for(const t of"AB")for(const c of m[t]){P[c].g++;if(w===t)P[c].w++;P[c].d+=t==="A"?s.a-s.b:s.b-s.a}}
   $("ptables").innerHTML=["A","B"].map(t=>{const rows=CODES.filter(c=>c[0]===t).sort((x,y)=>P[y].w-P[x].w||P[y].d-P[x].d||nm(x).localeCompare(nm(y)));
