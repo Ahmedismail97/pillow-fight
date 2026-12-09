@@ -166,6 +166,7 @@ td.n{font-weight:600}
 <section class="view" id="v-standings">
   <div class="tg" id="teams"></div>
   <div class="tg" style="margin-top:14px" id="ptables"></div>
+  <div class="tg" style="margin-top:14px" id="pcards"></div>
   <div class="acts" style="margin-top:14px"><button class="btn" id="csv">Copy all results (CSV for Google Sheets)</button><span id="csvm" class="st" style="align-self:center"></span></div>
 </section>
 
@@ -181,6 +182,34 @@ td.n{font-weight:600}
   <div class="ng" id="names"></div>
   <div class="acts" style="margin-top:14px"><button class="btn pri" id="saveN">Save names</button><span id="nm" class="st" style="align-self:center"></span></div>
 </section>
+<style>
+.pw{grid-column:1/-1;margin-top:-4px}.pw:empty{display:none}
+.pc{border:1px dashed currentColor;background:none;border-radius:99px;padding:5px 11px;font:600 13px Barlow,sans-serif;color:var(--mut);min-height:32px}
+.pcs{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 6px 4px 10px;font:700 13px Barlow,sans-serif;background:var(--ink);color:var(--bg);max-width:100%}
+.pcs b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcs i{font-style:normal;font-weight:600;opacity:.75;font-size:12px}
+.pcs button{border:0;background:color-mix(in srgb,var(--bg) 25%,transparent);color:inherit;border-radius:50%;width:24px;height:24px;line-height:1;font-size:15px;padding:0}
+.mini{display:block;margin-top:3px;font:600 12px Barlow,sans-serif;color:var(--mut)}.mini::before{content:"⚡ "}
+.pk{position:fixed;inset:0;z-index:20;background:#0009;display:flex;align-items:flex-end;justify-content:center}
+.pk[hidden]{display:none}
+.sheet{background:var(--bg);width:min(760px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(3vw,14px) 22px}
+@media(min-width:700px){.pk{align-items:center}.sheet{border-radius:18px}}
+.sheet header{display:flex;justify-content:space-between;align-items:start;gap:10px;margin-bottom:12px}
+.sheet h3{margin:0;font-size:26px;line-height:1.05}.sheet header p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.cd{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px;display:grid;gap:6px;align-content:start}
+.cd:hover{border-color:var(--ink)}.cd.sel{outline:3px solid var(--y);border-color:var(--ink)}
+.cd h4{margin:0;font:800 21px/1.05 "Barlow Condensed",sans-serif}
+.cd p{margin:0;font-size:14px;line-height:1.35}
+.cd .meta{display:flex;gap:6px;flex-wrap:wrap}
+.k{font:700 12px Barlow,sans-serif;border-radius:99px;padding:2px 8px}.k.O{background:#fde68a;color:#422006}.k.D{background:#bbf7d0;color:#052e16}.k.P{background:#f0abfc;color:#3b0764}
+.cd small{color:var(--mut);font-size:12px}
+.x{border:1px solid var(--line);background:var(--card);border-radius:50%;width:44px;height:44px;font-size:22px;flex:none}
+</style>
+<div class="pk" id="pk" hidden role="dialog" aria-modal="true" aria-labelledby="pkT"><div class="sheet">
+  <header><div><h3 id="pkT">Play a power card</h3><p id="pkS"></p></div><button class="x" id="pkX" aria-label="Close">×</button></header>
+  <div class="cg" id="pkG"></div>
+</div></div>
 </main>
 
 <script src="config.js"></script>
@@ -192,6 +221,8 @@ const R=["AW8 AW2 BW6 BW4,AW3 AW1 BW8 BW5,AW4 AW7 BW7 BW3,AW5 AW6 BW1 BW2","AM8 
 "AW8 AW1 BW5 BW3,AW2 AW7 BW6 BW2,AW3 AW6 BW7 BW1,AW4 AW5 BW8 BW4","AM8 AM6 BM3 BM4,AM7 AM5 BM2 BM5,AM1 AM4 BM8 BM7,AM2 AM3 BM1 BM6","AM4 AW6 BM5 BW8,AM5 AW7 BM6 BW1,AM6 AW8 BM7 BW2,AM7 AW1 BM8 BW3","AM1 AW3 BM2 BW5,AM2 AW4 BM3 BW6,AM3 AW5 BM4 BW7,AM8 AW2 BM1 BW4",
 "AW8 AW7 BW5 BW1,AW1 AW6 BW4 BW2,AW2 AW5 BW8 BW3,AW3 AW4 BW6 BW7","AM8 AM2 BM8 BM3,AM3 AM1 BM4 BM2,AM4 AM7 BM5 BM1,AM5 AM6 BM6 BM7","AM2 AW5 BM7 BW4,AM3 AW6 BM8 BW5,AM4 AW7 BM1 BW6,AM5 AW8 BM2 BW7","AM1 AW4 BM6 BW3,AM6 AW1 BM3 BW8,AM7 AW2 BM4 BW1,AM8 AW3 BM5 BW2",
 "AW8 AW6 BW3 BW4,AW7 AW5 BW2 BW5,AW1 AW4 BW1 BW6,AW2 AW3 BW8 BW7","AM8 AM3 BM5 BM6,AM4 AM2 BM4 BM7,AM5 AM1 BM3 BM1,AM6 AM7 BM8 BM2","AM1 AW5 BM8 BW6,AM6 AW2 BM5 BW3,AM7 AW3 BM6 BW4,AM8 AW4 BM7 BW5","AM2 AW6 BM1 BW7,AM3 AW7 BM2 BW8,AM4 AW8 BM3 BW1,AM5 AW1 BM4 BW2"];
+const CARDS=[["half","Half Court","D",2,"Your side of the court is now half! Choose which half. Everywhere else is out!"],["kitchen","Kitchen King","O",2,"Your team may step into the Kitchen at any time during this rally (even volleying)."],["amputee","Amputee","O",1,"Opponents must play using their non-dominant hand."],["jackpot","Jackpot Point","O",2,"If you win the next point, it is worth THREE!"],["silent","Silent Mode","O",1,"Opponents cannot speak during the next rally."],["2v1","2v1","O",2,"Remove one opponent and play 2v1 for a single rally."],["replay","Replay","D",1,"Cancel the rally and replay the point."],["lava","Court is Lava","O",1,"Opponents cannot step into one half of their court (Kitchen is still safe). If they do, they lose one point. Pick which side."],["freeze","Freeze","O",1,"Freeze one opponent for a single rally: they can't move their feet."],["pickpocket","Pick-Pocket","O",1,"Steal one power card from your opponents."],["friendly","Too Friendly","O",1,"Opponents must tap paddles or high-five after every shot they make."],["blackmagic","Black Magic","D",1,"Cancel the opponent's power card."],["boss","Final Boss","O",2,"One player plays alone for 1 point. If they win, it is worth 3 points."],["heist","Grand Heist","O",3,"Swap score with opponents!"]].map(([id,n,k,p,d])=>({id,n,k,p,d}));
+const CB=Object.fromEntries(CARDS.map(c=>[c.id,c]));
 const BN={BW1:"Farah",BW2:"Ruzanna",BW3:"Melissa",BW4:"Jamie",BW5:"Razz",BW6:"Amelia",BW7:"Shasha",BW8:"Atiqah",BM1:"Ismail",BM2:"Evan",BM3:"Tharma",BM4:"Yahya",BM5:"Asyraf",BM6:"SSS",BM7:"Ahmed",BM8:"Dan"};
 const CODES=[];for(const t of"AB")for(const g of"WM")for(let i=1;i<=8;i++)CODES.push(t+g+i);
 const DEF={teamA:"Pickle Before Sundown",teamB:"MBB",p:{}};
@@ -229,9 +260,9 @@ function edit(id,patch){
 function flush(id){
   if(!fs||!pending.has(id))return;
   const s=S[id];pending.delete(id);persist();
-  const body={a:s.a,b:s.b,fin:!!s.fin,t:s.t,s:s.s|0},ref=F.doc(fs,"scores",id);
+  const body={a:s.a,b:s.b,fin:!!s.fin,t:s.t,s:s.s|0,pa:s.pa||"",pb:s.pb||""},ref=F.doc(fs,"scores",id);
   F.setDoc(ref,body).then(()=>{lastErr="";status()}).catch(e=>{
-    if(e.code==="permission-denied"){const {s:_,...old}=body;return F.setDoc(ref,old).then(()=>{lastErr="";status()})}
+    if(e.code==="permission-denied"){const {pa:_1,pb:_2,...old}=body;return F.setDoc(ref,old).then(()=>{lastErr="power-cards";status()})}
     throw e}).catch(e=>{lastErr=e.code||"error";status()});
   status();
 }
@@ -241,6 +272,7 @@ addEventListener("online",()=>{flushAll();status()});addEventListener("offline",
 function status(){
   const el=$("sync");let t,c;
   if(dbState==="none"){t="This device only";c="#e0a100"}
+  else if(lastErr==="power-cards"){t="Power cards not syncing yet";c="#d33"}
   else if(lastErr==="permission-denied"){t="Score rejected — check the numbers";c="#d33"}
   else if(lastErr){t="Sync problem · retrying";c="#d33"}
   else if(!navigator.onLine){t=srvPending||pending.size?"Offline · scores saved, will sync":"Offline · showing last scores";c="#e0a100"}
@@ -308,6 +340,19 @@ function sitting(r){const t=r%4;if(t===1)return"All men sit out";if(t===2)return
   const on=new Set(M.filter(m=>m.r===r).flatMap(m=>[...m.A,...m.B]));const off=CODES.filter(c=>!on.has(c));
   return"Sitting out: "+["A","B"].map(t=>(t==="A"?N.teamA:N.teamB)+" — "+off.filter(c=>c[0]===t).map(nm).join(", ")).join(" · ")}
 
+const pcUI=(m,t)=>{const s=S[m.id]||{},c=CB[s["p"+t.toLowerCase()]];
+  if(c)return`<span class="pcs" title="${esc(c.d)}">⚡ <b>${esc(c.n)}</b><i>+${c.p}</i>${ro?"":`<button data-pcx="${m.id}|${t}" aria-label="Remove ${esc(c.n)}">×</button>`}</span>`;
+  return ro?"":`<button class="pc" data-pc="${m.id}|${t}">⚡ Power card</button>`};
+const used=t=>{const u={};for(const m of M){const v=S[m.id]?.["p"+t.toLowerCase()];if(v)u[v]=(u[v]||0)+1}return u};
+let pick=null;
+function openPick(id,t){pick={id,t};const m=byId[id],cur=S[id]?.["p"+t.toLowerCase()],u=used(t);
+  $("pkS").textContent=`${t==="A"?N.teamA:N.teamB} · ${pair(m[t])} · Round ${m.r}, Court ${m.c}`;
+  $("pkG").innerHTML=CARDS.map(c=>`<button class="cd ${cur===c.id?"sel":""}" data-card="${c.id}"><h4>${esc(c.n)}</h4><span class="meta"><span class="k ${c.k}">${c.k==="O"?"Offensive":"Defensive"}</span><span class="k P">+${c.p} power</span></span><p>${esc(c.d)}</p>${u[c.id]?`<small>Played ${u[c.id]}× by this team</small>`:""}</button>`).join("");
+  $("pk").hidden=false;$("pkG").querySelector(".cd")?.focus()}
+function closePick(){$("pk").hidden=true;pick=null}
+$("pkX").onclick=closePick;
+$("pk").addEventListener("click",e=>{if(e.target.id==="pk"){closePick();return}const c=e.target.closest("[data-card]");if(c&&pick){edit(pick.id,{["p"+pick.t.toLowerCase()]:c.dataset.card});closePick()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pk").hidden)closePick()});
 function courts(){
   const rm=M.filter(m=>m.r===cur);
   $("rt").innerHTML=`Round ${cur} <small>Block ${rm[0].blk} · ${esc(rm[0].type)} · ${rm.filter(m=>S[m.id]?.fin).length}/4 final</small>`;
@@ -318,7 +363,7 @@ function courts(){
     const side=t=>`<div class="side ${t} ${w===t?"won":""}"><div class="who">${esc(pair(m[t]))}<small>${esc(t==="A"?N.teamA:N.teamB)}</small></div>
       <div class="sc"><button data-id="${m.id}" data-s="${t}" data-d="-1" aria-label="Minus one">−</button>
       <input class="num" inputmode="numeric" pattern="[0-9]*" value="${s[t.toLowerCase()]|0}" data-id="${m.id}" data-s="${t}" aria-label="${esc(t==="A"?N.teamA:N.teamB)} score, court ${m.c}" ${ro?"readonly":""}>
-      <button data-id="${m.id}" data-s="${t}" data-d="1" aria-label="Plus one">+</button></div></div>`;
+      <button data-id="${m.id}" data-s="${t}" data-d="1" aria-label="Plus one">+</button></div><div class="pw">${pcUI(m,t)}</div></div>`;
     return`<article class="ct ${s.fin?"fin":""}"><div class="ch"><h3>Court ${m.c}</h3>${s.fin&&!w?`<span class="tag fin">Final · tied</span>`:tag(m)}</div>
       ${side("A")}${side("B")}
       <div class="acts">${stt(m)==="idle"?`<button class="btn pri" data-start="${m.id}">Start game</button>`:""}<button class="btn ${s.fin?"done":stt(m)==="idle"?"":"pri"}" data-fin="${m.id}">${s.fin?"Final ✓ (tap to reopen)":"Mark final"}</button>
@@ -327,6 +372,8 @@ function courts(){
 }
 $("cf").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b){fc=+b.dataset.c;LS.set("fc",fc);render(true)}});
 $("cards").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.pc){const [id,t]=b.dataset.pc.split("|");openPick(id,t);return}
+  if(b.dataset.pcx){const [id,t]=b.dataset.pcx.split("|");edit(id,{["p"+t.toLowerCase()]:""});return}
   if(b.dataset.d){const id=b.dataset.id,k=b.dataset.s.toLowerCase(),s=S[id]||{a:0,b:0};if(s.fin)return;edit(id,{[k]:(s[k]|0)+ +b.dataset.d})}
   else if(b.dataset.fin){const id=b.dataset.fin;edit(id,{fin:!(S[id]?.fin)});if(S[id]?.fin&&M.filter(m=>m.r===cur).every(m=>S[m.id]?.fin)&&cur<20)setTimeout(()=>go(cur+1),700)}
   else if(b.dataset.start)edit(b.dataset.start,{s:Date.now(),fin:false})
@@ -346,8 +393,8 @@ function sched(){
     for(let r=b*4-3;r<=b*4;r++){const rm=M.filter(m=>m.r===r&&(!q||[...m.A,...m.B].some(c=>nm(c).toLowerCase().includes(q))));if(!rm.length)continue;n+=rm.length;
       const lv=M.filter(m=>m.r===r&&stt(m)==="live").length;
       out+=`<div class="rd"><header><span style="color:var(--ink);font-weight:600">Round ${r}${lv?`<span class="tag live">${lv} live</span>`:""}</span><span>${esc(rm[0].type)}</span></header>`+rm.map(m=>{const s=S[m.id],w=winner(m),k=stt(m);
-        return`<div class="row ${k==="live"?"on":""} ${editId===m.id?"editing":""}" data-r="${r}" role="link" tabindex="0" aria-label="Open round ${r} court ${m.c}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${who(m.A,q,m)}</span>
-        <span class="s ${k==="live"?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${who(m.B,q,m)}</span>
+        return`<div class="row ${k==="live"?"on":""} ${editId===m.id?"editing":""}" data-r="${r}" role="link" tabindex="0" aria-label="Open round ${r} court ${m.c}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${who(m.A,q,m)}${s&&s.pa&&CB[s.pa]?`<span class="mini">${esc(CB[s.pa].n)}</span>`:""}</span>
+        <span class="s ${k==="live"?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${who(m.B,q,m)}${s&&s.pb&&CB[s.pb]?`<span class="mini">${esc(CB[s.pb].n)}</span>`:""}</span>
         <span class="act"><button class="pen ${editId===m.id?"on":""}" data-pen="${m.id}" aria-label="${editId===m.id?"Done editing names":"Edit player names"}, round ${r} court ${m.c}" title="${editId===m.id?"Done":"Edit names"}">${editId===m.id?TICK:PEN}</button>${k==="idle"&&!ro?`<button class="go" data-start="${m.id}">Start</button>`:tag(m)}</span></div>`}).join("")+`</div>`}
     out+="</div>"}
   $("sched").innerHTML=n?out:`<p class="empty">No games match “${esc(q)}”.</p>`;
@@ -375,6 +422,9 @@ function stand(){
   $("teams").innerHTML=`<div class="tc"><h3>Games won</h3>${bar(T.A.w,T.B.w,tot)}<div class="bl"><span>${esc(N.teamA)}</span><span>${esc(N.teamB)}</span></div></div>
    <div class="tc"><h3>Total points</h3>${bar(T.A.p,T.B.p,pt)}<div class="bl"><span>${esc(N.teamA)}</span><span>${esc(N.teamB)}</span></div></div>
    <div class="tc"><h3>By event</h3><table><tr><th>Event</th><th></th><th>${esc(N.teamA)}</th><th>${esc(N.teamB)}</th></tr>${cats.map((c,i)=>`<tr><td>${c}</td><td class="st">of ${max[i]}</td><td class="n">${T.A.t[i]}</td><td class="n">${T.B.t[i]}</td></tr>`).join("")}</table></div>`;
+  const uA=used("A"),uB=used("B"),nA=Object.values(uA).reduce((x,y)=>x+y,0),nB=Object.values(uB).reduce((x,y)=>x+y,0);
+  const rowsC=CARDS.filter(c=>uA[c.id]||uB[c.id]);
+  $("pcards").innerHTML=`<div class="tc"><h3>⚡ Power cards played</h3>${rowsC.length?`<table><tr><th>Card</th><th></th><th>${esc(N.teamA)}</th><th>${esc(N.teamB)}</th></tr>${rowsC.map(c=>`<tr><td>${esc(c.n)}</td><td class="st">+${c.p}</td><td class="n">${uA[c.id]||0}</td><td class="n">${uB[c.id]||0}</td></tr>`).join("")}<tr><td><b>Total</b></td><td></td><td class="n">${nA}</td><td class="n">${nB}</td></tr></table>`:`<p class="st">No power cards played yet. Tap ⚡ Power card on a court card when a team plays one.</p>`}</div>`;
   const P={};for(const c of CODES)P[c]={g:0,w:0,d:0};
   for(const m of M){const s=S[m.id],w=winner(m);if(!s||!s.fin)continue;for(const t of"AB")for(const c of m[t]){P[c].g++;if(w===t)P[c].w++;P[c].d+=t==="A"?s.a-s.b:s.b-s.a}}
   $("ptables").innerHTML=["A","B"].map(t=>{const rows=CODES.filter(c=>c[0]===t).sort((x,y)=>P[y].w-P[x].w||P[y].d-P[x].d||nm(x).localeCompare(nm(y)));
@@ -383,8 +433,8 @@ function stand(){
 }
 $("csv").onclick=async()=>{
   const q=v=>`"${String(v).replace(/"/g,'""')}"`;
-  const rows=[["Block","Round","Type","Court","Team A Player 1","Team A Player 2","Team B Player 1","Team B Player 2","Score A","Score B","Winner (A/B)"].join(",")];
-  for(const m of M){const s=S[m.id]||{};rows.push([m.blk,m.r,q(m.type),m.c,...[...m.A,...m.B].map(c=>q(nm(c))),s.a??"",s.b??"",winner(m)].join(","))}
+  const rows=[["Block","Round","Type","Court","Team A Player 1","Team A Player 2","Team B Player 1","Team B Player 2","Score A","Score B","Winner (A/B)","Power card A","Power card B"].join(",")];
+  for(const m of M){const s=S[m.id]||{};rows.push([m.blk,m.r,q(m.type),m.c,...[...m.A,...m.B].map(c=>q(nm(c))),s.a??"",s.b??"",winner(m),q(CB[s.pa]?.n||""),q(CB[s.pb]?.n||"")].join(","))}
   try{await navigator.clipboard.writeText(rows.join("\n"));$("csvm").textContent="Copied — paste into cell A1 of a sheet."}catch(e){$("csvm").textContent="Copy was blocked by the browser."}
 };
 

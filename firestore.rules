@@ -5,12 +5,14 @@ service cloud.firestore {
     match /scores/{id} {
       allow read: if true;
       allow create, update: if id.matches('r([1-9]|1[0-9]|20)c[1-4]')
-        && request.resource.data.keys().hasOnly(['a', 'b', 'fin', 't', 's'])
+        && request.resource.data.keys().hasOnly(['a', 'b', 'fin', 't', 's', 'pa', 'pb'])
         && request.resource.data.a is int && request.resource.data.a >= 0 && request.resource.data.a < 100
         && request.resource.data.b is int && request.resource.data.b >= 0 && request.resource.data.b < 100
         && request.resource.data.fin is bool
         && request.resource.data.t is number
-        && (!('s' in request.resource.data) || request.resource.data.s is int);
+        && (!('s' in request.resource.data) || request.resource.data.s is int)
+        && (!('pa' in request.resource.data) || (request.resource.data.pa is string && request.resource.data.pa.size() <= 24))
+        && (!('pb' in request.resource.data) || (request.resource.data.pb is string && request.resource.data.pb.size() <= 24));
       allow delete: if false;
     }
     // Team and player names
