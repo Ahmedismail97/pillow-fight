@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per game: r1c1 … r20c4
+    match /scores/{id} {
+      allow read: if true;
+      allow create, update: if id.matches('r([1-9]|1[0-9]|20)c[1-4]')
+        && request.resource.data.keys().hasOnly(['a', 'b', 'fin', 't'])
+        && request.resource.data.a is int && request.resource.data.a >= 0 && request.resource.data.a < 100
+        && request.resource.data.b is int && request.resource.data.b >= 0 && request.resource.data.b < 100
+        && request.resource.data.fin is bool
+        && request.resource.data.t is number;
+      allow delete: if false;
+    }
+    // Team and player names
+    match /config/names {
+      allow read: if true;
+      allow write: if request.resource.data.keys().hasOnly(['teamA', 'teamB', 'p'])
+        && request.resource.data.teamA is string && request.resource.data.teamA.size() <= 40
+        && request.resource.data.teamB is string && request.resource.data.teamB.size() <= 40
+        && request.resource.data.p is map && request.resource.data.p.size() <= 40;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
