@@ -41,7 +41,7 @@ button{cursor:pointer}
 .strip button span{border-radius:2px;background:var(--line)}
 .strip button span.A{background:var(--a)}.strip button span.B{background:var(--b)}.strip button span.L{background:var(--y)}
 .strip button.cur{box-shadow:0 -3px 0 var(--ink) inset;padding-bottom:5px}
-.stripL{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.stripL{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut)}@media(max-width:600px){.stripL span:nth-child(2){display:none}}
 nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:14px;overflow-x:auto}
 nav.tabs a{padding:12px 14px;text-decoration:none;color:var(--mut);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
 nav.tabs a.on{color:var(--ink);border-color:var(--ink)}
@@ -60,7 +60,7 @@ nav.tabs a.on{color:var(--ink);border-color:var(--ink)}
     <span class="pill" id="sync" style="--c:#999">Connecting…</span>
   </div>
   <div class="strip" id="strip" aria-label="Rounds progress"></div>
-  <div class="stripL"><span>Round 1</span><span>Each bar is a round, each cell a court: orange or blue = won, yellow = in play</span><span>Round 20</span></div>
+  <div class="stripL"><span>Round 1</span><span>Each bar is a round, each cell a court: orange or blue = won, yellow = live</span><span>Round 20</span></div>
   <p class="note" id="note"></p>
   <nav class="tabs" aria-label="Views">
     <a href="#courts" data-v="courts">Courts</a><a href="#schedule" data-v="schedule">Schedule</a><a href="#standings" data-v="standings">Standings</a><a href="#players" data-v="players">Players</a>
@@ -115,8 +115,17 @@ nav.tabs a.on{color:var(--ink);border-color:var(--ink)}
 .blk h3{margin:22px 0 6px;font-size:22px}
 .rd{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
 .rd header{display:flex;justify-content:space-between;padding:8px 14px;font-weight:600;border-bottom:1px solid var(--line);font-size:15px}
-.rd header span{color:var(--mut);font-weight:500}
-.row{display:grid;grid-template-columns:30px minmax(0,1fr) 84px minmax(0,1fr);gap:8px;align-items:center;padding:9px 14px;border:0;border-top:1px solid var(--line);width:100%;background:none;text-align:left}
+.rd header span{color:var(--mut);font-weight:500}.rd header .tag{margin-left:8px}
+.row{display:grid;grid-template-columns:30px minmax(0,1fr) 72px minmax(0,1fr) 104px;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row:hover{background:color-mix(in srgb,var(--line) 35%,transparent)}
+.row.on{box-shadow:inset 4px 0 0 var(--y)}
+.act{justify-self:end}
+.go{border:0;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700;padding:8px 16px;min-height:38px;font-size:14px}
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px;font:700 13px Barlow,sans-serif;white-space:nowrap}
+.tag.live{background:var(--y);color:#111}.tag.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#e11d48;animation:pulse 1.2s infinite}
+.tag.fin{background:var(--ink);color:var(--bg)}.tag.idle{color:var(--mut);border:1px solid var(--line)}
+@keyframes pulse{50%{opacity:.25}}
+@media(max-width:600px){.row{grid-template-columns:26px minmax(0,1fr) 60px minmax(0,1fr)}.act{grid-column:1/-1}}
 .row:first-of-type{border-top:0}
 .row .c{font:700 18px "Barlow Condensed";color:var(--mut)}
 .row .p{font-size:15px;line-height:1.25}.row .p.r{text-align:right}
@@ -190,6 +199,9 @@ let S=LS.get("scores",{}), N=LS.get("names",DEF), pending=new Set(LS.get("pendin
 let cur=LS.get("cur",0), fc=LS.get("fc",0), ro=false, live=false, dbState="connecting", lastErr="";
 N={...DEF,...N,p:{...DEF.p,...(N.p||{})}};
 const nm=c=>N.p[c]||c, pair=a=>a.map(nm).join(" & ");
+const stt=m=>{const s=S[m.id];if(!s)return"idle";if(s.fin)return"fin";return(s.s>0||s.a||s.b)?"live":"idle"};
+const mins=m=>{const s=S[m.id];return s&&s.s>0?Math.max(0,Math.floor((Date.now()-s.s)/60000)):null};
+const tag=m=>{const k=stt(m),n=mins(m);return k==="live"?`<span class="tag live">Live${n!==null?` · ${n} min`:""}</span>`:k==="fin"?`<span class="tag fin">Final</span>`:`<span class="tag idle">Not started</span>`};
 const winner=m=>{const s=S[m.id];if(!s||!s.fin||s.a===s.b)return"";return s.a>s.b?"A":"B"};
 const persist=()=>{LS.set("scores",S);LS.set("pending",[...pending])};
 
@@ -201,7 +213,8 @@ const FB=window.FB_CONFIG||null, V="10.12.2";
 let F=null, fs=null, srvPending=false, fromCache=true;
 const timers={};
 function edit(id,patch){
-  const s={a:0,b:0,fin:false,...(S[id]||{}),...patch,t:Date.now()};
+  const s={a:0,b:0,fin:false,s:0,...(S[id]||{}),...patch,t:Date.now()};
+  if(!s.s&&!s.fin&&("a" in patch||"b" in patch)&&(s.a||s.b))s.s=Date.now();
   s.a=Math.max(0,Math.min(99,s.a|0));s.b=Math.max(0,Math.min(99,s.b|0));
   S[id]=s;pending.add(id);persist();render();
   clearTimeout(timers[id]);timers[id]=setTimeout(()=>flush(id),500);
@@ -209,7 +222,10 @@ function edit(id,patch){
 function flush(id){
   if(!fs||!pending.has(id))return;
   const s=S[id];pending.delete(id);persist();
-  F.setDoc(F.doc(fs,"scores",id),{a:s.a,b:s.b,fin:!!s.fin,t:s.t}).then(()=>{lastErr="";status()}).catch(e=>{lastErr=e.code||"error";status()});
+  const body={a:s.a,b:s.b,fin:!!s.fin,t:s.t,s:s.s|0},ref=F.doc(fs,"scores",id);
+  F.setDoc(ref,body).then(()=>{lastErr="";status()}).catch(e=>{
+    if(e.code==="permission-denied"){const {s:_,...old}=body;return F.setDoc(ref,old).then(()=>{lastErr="";status()})}
+    throw e}).catch(e=>{lastErr=e.code||"error";status()});
   status();
 }
 const flushAll=()=>[...pending].forEach(flush);
@@ -274,7 +290,7 @@ function header(){
   $("ptA").textContent=`${T.A.p} pts`;$("ptB").textContent=`${T.B.p} pts`;
   $("played").textContent=`${T.fin} of 80 games final`;
   $("strip").innerHTML=Array.from({length:20},(_,i)=>{const r=i+1;
-    const cells=M.filter(m=>m.r===r).map(m=>{const w=winner(m),s=S[m.id];return`<span class="${w||(s&&(s.a||s.b)?"L":"")}"></span>`}).join("");
+    const cells=M.filter(m=>m.r===r).map(m=>{const w=winner(m),s=S[m.id];return`<span class="${w||(stt(m)==="live"?"L":"")}"></span>`}).join("");
     return`<button class="${r===cur?"cur":""}" data-r="${r}" aria-label="Round ${r}" title="Round ${r}">${cells}</button>`}).join("");
 }
 $("strip").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;go(+b.dataset.r);if(view!=="courts")location.hash="#courts"});
@@ -296,17 +312,18 @@ function courts(){
       <div class="sc"><button data-id="${m.id}" data-s="${t}" data-d="-1" aria-label="Minus one">−</button>
       <input class="num" inputmode="numeric" pattern="[0-9]*" value="${s[t.toLowerCase()]|0}" data-id="${m.id}" data-s="${t}" aria-label="${esc(t==="A"?N.teamA:N.teamB)} score, court ${m.c}" ${ro?"readonly":""}>
       <button data-id="${m.id}" data-s="${t}" data-d="1" aria-label="Plus one">+</button></div></div>`;
-    return`<article class="ct ${s.fin?"fin":""}"><div class="ch"><h3>Court ${m.c}</h3><span class="st">${s.fin?(w?"Final":"Final · tied"):(s.a||s.b)?"In play":"Not started"}</span></div>
+    return`<article class="ct ${s.fin?"fin":""}"><div class="ch"><h3>Court ${m.c}</h3>${s.fin&&!w?`<span class="tag fin">Final · tied</span>`:tag(m)}</div>
       ${side("A")}${side("B")}
-      <div class="acts"><button class="btn ${s.fin?"done":"pri"}" data-fin="${m.id}">${s.fin?"Final ✓ (tap to reopen)":"Mark final"}</button>
-      ${(s.a||s.b)&&!s.fin?`<button class="btn" data-clr="${m.id}">Reset</button>`:""}</div></article>`}).join("");
+      <div class="acts">${stt(m)==="idle"?`<button class="btn pri" data-start="${m.id}">Start game</button>`:""}<button class="btn ${s.fin?"done":stt(m)==="idle"?"":"pri"}" data-fin="${m.id}">${s.fin?"Final ✓ (tap to reopen)":"Mark final"}</button>
+      ${stt(m)==="live"?`<button class="btn" data-clr="${m.id}">Reset</button>`:""}</div></article>`}).join("");
   $("sit").textContent=sitting(cur);
 }
 $("cf").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b){fc=+b.dataset.c;LS.set("fc",fc);render(true)}});
 $("cards").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.d){const id=b.dataset.id,k=b.dataset.s.toLowerCase(),s=S[id]||{a:0,b:0};if(s.fin)return;edit(id,{[k]:(s[k]|0)+ +b.dataset.d})}
   else if(b.dataset.fin){const id=b.dataset.fin;edit(id,{fin:!(S[id]?.fin)});if(S[id]?.fin&&M.filter(m=>m.r===cur).every(m=>S[m.id]?.fin)&&cur<20)setTimeout(()=>go(cur+1),700)}
-  else if(b.dataset.clr)edit(b.dataset.clr,{a:0,b:0,fin:false})});
+  else if(b.dataset.start)edit(b.dataset.start,{s:Date.now(),fin:false})
+  else if(b.dataset.clr)edit(b.dataset.clr,{a:0,b:0,fin:false,s:0})});
 $("cards").addEventListener("change",e=>{const i=e.target;if(i.matches(".sc input")){const s=S[i.dataset.id];if(s?.fin){i.value=s[i.dataset.s.toLowerCase()];return}edit(i.dataset.id,{[i.dataset.s.toLowerCase()]:parseInt(i.value)||0})}});
 $("cards").addEventListener("focusin",e=>{if(e.target.matches(".sc input"))e.target.select()});
 
@@ -315,15 +332,20 @@ function sched(){
   const q=$("q").value.trim().toLowerCase();let n=0,out="";
   for(let b=1;b<=5;b++){out+=`<div class="blk"><h3>Block ${b}</h3>`;
     for(let r=b*4-3;r<=b*4;r++){const rm=M.filter(m=>m.r===r&&(!q||[...m.A,...m.B].some(c=>nm(c).toLowerCase().includes(q))));if(!rm.length)continue;n+=rm.length;
-      out+=`<div class="rd"><header>Round ${r} <span>${esc(rm[0].type)}</span></header>`+rm.map(m=>{const s=S[m.id],w=winner(m);
-        return`<button class="row" data-r="${r}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${hl(pair(m.A),q)}</span>
-        <span class="s ${s&&!s.fin?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${hl(pair(m.B),q)}</span></button>`}).join("")+`</div>`}
+      const lv=M.filter(m=>m.r===r&&stt(m)==="live").length;
+      out+=`<div class="rd"><header><span style="color:var(--ink);font-weight:600">Round ${r}${lv?`<span class="tag live">${lv} live</span>`:""}</span><span>${esc(rm[0].type)}</span></header>`+rm.map(m=>{const s=S[m.id],w=winner(m),k=stt(m);
+        return`<div class="row ${k==="live"?"on":""}" data-r="${r}" role="link" tabindex="0" aria-label="Open round ${r} court ${m.c}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${hl(pair(m.A),q)}</span>
+        <span class="s ${k==="live"?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${hl(pair(m.B),q)}</span>
+        <span class="act">${k==="idle"&&!ro?`<button class="go" data-start="${m.id}">Start</button>`:tag(m)}</span></div>`}).join("")+`</div>`}
     out+="</div>"}
   $("sched").innerHTML=n?out:`<p class="empty">No games match “${esc(q)}”.</p>`;
   $("qn").textContent=q?`${n} games`:"";
 }
 $("q").addEventListener("input",()=>sched());
-$("sched").addEventListener("click",e=>{const b=e.target.closest(".row");if(b){go(+b.dataset.r);location.hash="#courts"}});
+$("sched").addEventListener("click",e=>{const st=e.target.closest("[data-start]");if(st){edit(st.dataset.start,{s:Date.now(),fin:false});return}
+  const b=e.target.closest(".row");if(b){go(+b.dataset.r);location.hash="#courts"}});
+$("sched").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".row")){go(+e.target.dataset.r);location.hash="#courts"}});
+setInterval(()=>{if(view==="courts"||view==="schedule")render()},30000);
 
 function stand(){
   const T=totals(),tot=T.A.w+T.B.w||1,pt=T.A.p+T.B.p||1;
