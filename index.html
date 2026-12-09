@@ -113,6 +113,11 @@ nav.tabs a.on{color:var(--ink);border-color:var(--ink)}
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .tools input{flex:1;min-width:200px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
 .blk h3{margin:22px 0 6px;font-size:22px}
+.ni{width:100%;min-width:0;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 8px;font-size:16px}
+.pe{display:grid;gap:4px}
+.ed .row{cursor:default}.ed .row:hover{background:none}
+#editN[aria-pressed=true]{background:var(--y);color:#111;border-color:var(--y)}
+.hint{font-size:14px;color:var(--mut);margin:0 0 8px}.hint:empty{display:none}
 .rd{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
 .rd header{display:flex;justify-content:space-between;padding:8px 14px;font-weight:600;border-bottom:1px solid var(--line);font-size:15px}
 .rd header span{color:var(--mut);font-weight:500}.rd header .tag{margin-left:8px}
@@ -136,8 +141,8 @@ mark{background:var(--y);color:#111;border-radius:3px;padding:0 2px}
 .empty{color:var(--mut);padding:20px 0}
 </style>
 <section class="view" id="v-schedule">
-  <div class="tools"><input id="q" type="search" placeholder="Find a player, e.g. Farah" aria-label="Find a player"><span id="qn" class="st"></span></div>
-  <div id="sched"></div>
+  <div class="tools"><input id="q" type="search" placeholder="Find a player, e.g. Farah" aria-label="Find a player"><button class="btn" id="editN" aria-pressed="false">Edit names</button><span id="qn" class="st"></span></div>
+  <p class="hint" id="eh"></p><div id="sched"></div>
 </section>
 
 <style>
@@ -200,8 +205,7 @@ let cur=LS.get("cur",0), fc=LS.get("fc",0), ro=false, live=false, dbState="conne
 N={...DEF,...N,p:{...DEF.p,...(N.p||{})}};
 const nm=c=>N.p[c]||c, pair=a=>a.map(nm).join(" & ");
 const stt=m=>{const s=S[m.id];if(!s)return"idle";if(s.fin)return"fin";return(s.s>0||s.a||s.b)?"live":"idle"};
-const mins=m=>{const s=S[m.id];return s&&s.s>0?Math.max(0,Math.floor((Date.now()-s.s)/60000)):null};
-const tag=m=>{const k=stt(m),n=mins(m);return k==="live"?`<span class="tag live">Live${n!==null?` · ${n} min`:""}</span>`:k==="fin"?`<span class="tag fin">Final</span>`:`<span class="tag idle">Not started</span>`};
+const tag=m=>{const k=stt(m);return k==="live"?`<span class="tag live">Live</span>`:k==="fin"?`<span class="tag fin">Final</span>`:`<span class="tag idle">Not started</span>`};
 const winner=m=>{const s=S[m.id];if(!s||!s.fin||s.a===s.b)return"";return s.a>s.b?"A":"B"};
 const persist=()=>{LS.set("scores",S);LS.set("pending",[...pending])};
 
@@ -258,7 +262,7 @@ async function connect(){
     if(!snap.metadata.fromCache)live=true;
     render();
   },e=>{lastErr=e.code||"error";status()});
-  F.onSnapshot(F.doc(fs,"config","names"),s=>{if(s.exists()){const d=s.data();N={...DEF,...d,p:{...DEF.p,...(d.p||{})}};LS.set("names",N);render(true)}},()=>{});
+  F.onSnapshot(F.doc(fs,"config","names"),s=>{if(s.exists()){const d=s.data();N={...DEF,...d,p:{...DEF.p,...(d.p||{})}};LS.set("names",N);render()}},()=>{});
   flushAll();status();
 }
 
@@ -272,7 +276,7 @@ addEventListener("hashchange",route);
 let deferred=false;
 function render(force){
   const ae=document.activeElement;
-  if(!force&&ae&&ae.matches&&ae.matches(".sc input,#names input")){deferred=true;header();status();return}
+  if(!force&&ae&&ae.matches&&ae.matches(".sc input,#names input,.ni")){deferred=true;header();status();return}
   deferred=false;header();status();
   if(view==="courts")courts();else if(view==="schedule")sched();else if(view==="standings")stand();else if(view==="players")names();
 }
@@ -328,14 +332,18 @@ $("cards").addEventListener("change",e=>{const i=e.target;if(i.matches(".sc inpu
 $("cards").addEventListener("focusin",e=>{if(e.target.matches(".sc input"))e.target.select()});
 
 function hl(t,q){const e=esc(t);if(!q)return e;const i=t.toLowerCase().indexOf(q);if(i<0)return e;return esc(t.slice(0,i))+"<mark>"+esc(t.slice(i,i+q.length))+"</mark>"+esc(t.slice(i+q.length))}
+let editN=false;
+const who=(a,q)=>editN?`<span class="pe">${a.map(c=>`<input class="ni" data-k="${c}" value="${esc(nm(c))}" maxlength="40" aria-label="Name for ${c}">`).join("")}</span>`:hl(pair(a),q);
 function sched(){
   const q=$("q").value.trim().toLowerCase();let n=0,out="";
+  $("sched").classList.toggle("ed",editN);$("editN").textContent=editN?"Done":"Edit names";$("editN").setAttribute("aria-pressed",editN);
+  $("eh").textContent=editN?"Type a new name and it updates everywhere for everyone. The same player appears in many games; changing one changes them all.":"";
   for(let b=1;b<=5;b++){out+=`<div class="blk"><h3>Block ${b}</h3>`;
     for(let r=b*4-3;r<=b*4;r++){const rm=M.filter(m=>m.r===r&&(!q||[...m.A,...m.B].some(c=>nm(c).toLowerCase().includes(q))));if(!rm.length)continue;n+=rm.length;
       const lv=M.filter(m=>m.r===r&&stt(m)==="live").length;
       out+=`<div class="rd"><header><span style="color:var(--ink);font-weight:600">Round ${r}${lv?`<span class="tag live">${lv} live</span>`:""}</span><span>${esc(rm[0].type)}</span></header>`+rm.map(m=>{const s=S[m.id],w=winner(m),k=stt(m);
-        return`<div class="row ${k==="live"?"on":""}" data-r="${r}" role="link" tabindex="0" aria-label="Open round ${r} court ${m.c}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${hl(pair(m.A),q)}</span>
-        <span class="s ${k==="live"?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${hl(pair(m.B),q)}</span>
+        return`<div class="row ${k==="live"?"on":""}" data-r="${r}" role="link" tabindex="0" aria-label="Open round ${r} court ${m.c}"><span class="c">C${m.c}</span><span class="p A ${w==="A"?"w":""}">${who(m.A,q)}</span>
+        <span class="s ${k==="live"?"live":""}">${s&&(s.a||s.b||s.fin)?`${s.a}–${s.b}`:"·"}</span><span class="p B r ${w==="B"?"w":""}">${who(m.B,q)}</span>
         <span class="act">${k==="idle"&&!ro?`<button class="go" data-start="${m.id}">Start</button>`:tag(m)}</span></div>`}).join("")+`</div>`}
     out+="</div>"}
   $("sched").innerHTML=n?out:`<p class="empty">No games match “${esc(q)}”.</p>`;
@@ -343,9 +351,16 @@ function sched(){
 }
 $("q").addEventListener("input",()=>sched());
 $("sched").addEventListener("click",e=>{const st=e.target.closest("[data-start]");if(st){edit(st.dataset.start,{s:Date.now(),fin:false});return}
+  if(editN)return;
   const b=e.target.closest(".row");if(b){go(+b.dataset.r);location.hash="#courts"}});
-$("sched").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".row")){go(+e.target.dataset.r);location.hash="#courts"}});
-setInterval(()=>{if(view==="courts"||view==="schedule")render()},30000);
+$("editN").onclick=()=>{editN=!editN;render(true)};
+$("sched").addEventListener("input",e=>{const i=e.target;if(!i.matches(".ni"))return;
+  document.querySelectorAll(`.ni[data-k="${i.dataset.k}"]`).forEach(o=>{if(o!==i)o.value=i.value})});
+$("sched").addEventListener("change",e=>{const i=e.target;if(!i.matches(".ni"))return;const v=i.value.trim().slice(0,40);
+  if(!v){i.value=nm(i.dataset.k);return}if(v===nm(i.dataset.k))return;
+  saveNames({...N,p:{...N.p,[i.dataset.k]:v}},t=>{$("eh").textContent=t})});
+$("sched").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".ni")){e.target.blur();return}
+  if(e.key==="Enter"&&e.target.matches(".row")&&!editN){go(+e.target.dataset.r);location.hash="#courts"}});
 
 function stand(){
   const T=totals(),tot=T.A.w+T.B.w||1,pt=T.A.p+T.B.p||1;
@@ -372,13 +387,16 @@ function names(){
     ${CODES.filter(c=>c[0]===t).map(c=>`<label>${c}<input data-k="${c}" value="${esc(nm(c))}" ${ro?"readonly":""}></label>`).join("")}</fieldset>`;
   $("names").innerHTML=g("A","Team A")+g("B","Team B");$("saveN").style.display=ro?"none":"";
 }
-$("saveN").onclick=async()=>{
+function saveNames(n,say){
+  n={teamA:n.teamA,teamB:n.teamB,p:{...n.p}};N=n;LS.set("names",N);header();
+  if(!fs){say("Saved on this device.");return}
+  say(navigator.onLine?"Saving…":"Saved — will sync when back online.");
+  F.setDoc(F.doc(fs,"config","names"),n).then(()=>say("Saved for everyone.")).catch(e=>say("Couldn't sync ("+(e.code||"error")+")."));
+}
+$("saveN").onclick=()=>{
   const n={teamA:N.teamA,teamB:N.teamB,p:{...N.p}};
   document.querySelectorAll("#names input").forEach(i=>{const v=i.value.trim().slice(0,40);if(!v)return;if(i.dataset.k.startsWith("team"))n[i.dataset.k]=v;else n.p[i.dataset.k]=v});
-  N=n;LS.set("names",N);render(true);
-  if(!fs){$("nm").textContent="Saved on this device.";return}
-  $("nm").textContent=navigator.onLine?"Saving…":"Saved — will sync when back online.";
-  F.setDoc(F.doc(fs,"config","names"),n).then(()=>{$("nm").textContent="Saved for everyone."}).catch(e=>{$("nm").textContent="Couldn't sync ("+(e.code||"error")+")."});
+  saveNames(n,t=>{$("nm").textContent=t});render(true);
 };
 
 route();status();connect();
