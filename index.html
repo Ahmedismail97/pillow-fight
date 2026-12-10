@@ -65,7 +65,7 @@ nav.tabs a.on{color:var(--ink);border-color:var(--ink)}
   <div class="stripL"><span>Round 1</span><span>Each bar is a round, each cell a court: blue or maroon = won, yellow = live</span><span>Round 20</span></div>
   <p class="note" id="note"></p>
   <nav class="tabs" aria-label="Views">
-    <a href="#courts" data-v="courts">Courts</a><a href="#schedule" data-v="schedule">Schedule</a><a href="#standings" data-v="standings">Standings</a><a href="#players" data-v="players">Players</a>
+    <a href="#courts" data-v="courts">Courts</a><a href="#schedule" data-v="schedule">Schedule</a><a href="#matchups" data-v="matchups">Matchups</a><a href="#standings" data-v="standings">Standings</a><a href="#players" data-v="players">Players</a>
   </nav>
 </div>
 
@@ -165,6 +165,23 @@ th{font-weight:600;color:var(--mut);font-size:13px}
 td.n{font-weight:600}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 </style>
+<style>
+.mpk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.mpk select{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;min-width:220px}
+.mh{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;margin:0 0 12px}
+.mh h2{margin:0;font-size:clamp(26px,4vw,34px)}
+.chipset{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.cnt{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-width:92px}
+.cnt b{display:block;font:800 26px/1 "Barlow Condensed",sans-serif}.cnt span{font-size:13px;color:var(--mut)}
+td .z{color:var(--line)}
+.h2h td.n{font-variant-numeric:tabular-nums}
+.vs{font-size:13px;color:var(--mut)}
+</style>
+<section class="view" id="v-matchups">
+  <div class="mpk"><label for="mp" class="st">Player</label><select id="mp"></select><label for="mo" class="st">vs</label><select id="mo"><option value="">Everyone</option></select></div>
+  <div id="mu"></div>
+</section>
+
 <section class="view" id="v-standings">
   <div class="tg" id="teams"></div>
   <div class="tg" style="margin-top:14px" id="ptables"></div>
@@ -222,14 +239,10 @@ td.n{font-weight:600}
 <script>
 {
 const TYPES=["Women's Doubles","Men's Doubles","Mixed Doubles A","Mixed Doubles B"];
-const R=["AW8 AW2 BW6 BW4,AW3 AW1 BW8 BW5,AW4 AW7 BW7 BW3,AW5 AW6 BW1 BW2","AM8 AM5 BM6 BM4,AM6 AM4 BM1 BM2,AM7 AM3 BM7 BM3,AM1 AM2 BM8 BM5","AM1 AW1 BM1 BW1,AM2 AW2 BM2 BW2,AM3 AW3 BM3 BW3,AM4 AW4 BM4 BW4","AM5 AW5 BM5 BW5,AM6 AW6 BM6 BW6,AM7 AW7 BM7 BW7,AM8 AW8 BM8 BW8",
-"AW8 AW4 BW8 BW2,AW5 AW3 BW3 BW1,AW6 AW2 BW5 BW6,AW7 AW1 BW4 BW7","AM8 AM4 BM2 BM7,AM5 AM3 BM8 BM1,AM6 AM2 BM4 BM5,AM7 AM1 BM3 BM6","AM1 AW2 BM3 BW7,AM2 AW3 BM4 BW8,AM3 AW4 BM5 BW1,AM8 AW1 BM2 BW6","AM4 AW5 BM6 BW2,AM5 AW6 BM7 BW3,AM6 AW7 BM8 BW4,AM7 AW8 BM1 BW5",
-"AW8 AW1 BW5 BW3,AW2 AW7 BW6 BW2,AW3 AW6 BW7 BW1,AW4 AW5 BW8 BW4","AM8 AM6 BM3 BM4,AM7 AM5 BM2 BM5,AM1 AM4 BM8 BM7,AM2 AM3 BM1 BM6","AM4 AW6 BM5 BW8,AM5 AW7 BM6 BW1,AM6 AW8 BM7 BW2,AM7 AW1 BM8 BW3","AM1 AW3 BM2 BW5,AM2 AW4 BM3 BW6,AM3 AW5 BM4 BW7,AM8 AW2 BM1 BW4",
-"AW8 AW7 BW5 BW1,AW1 AW6 BW4 BW2,AW2 AW5 BW8 BW3,AW3 AW4 BW6 BW7","AM8 AM2 BM8 BM3,AM3 AM1 BM4 BM2,AM4 AM7 BM5 BM1,AM5 AM6 BM6 BM7","AM2 AW5 BM7 BW4,AM3 AW6 BM8 BW5,AM4 AW7 BM1 BW6,AM5 AW8 BM2 BW7","AM1 AW4 BM6 BW3,AM6 AW1 BM3 BW8,AM7 AW2 BM4 BW1,AM8 AW3 BM5 BW2",
-"AW8 AW6 BW3 BW4,AW7 AW5 BW2 BW5,AW1 AW4 BW1 BW6,AW2 AW3 BW8 BW7","AM8 AM3 BM5 BM6,AM4 AM2 BM4 BM7,AM5 AM1 BM3 BM1,AM6 AM7 BM8 BM2","AM1 AW5 BM8 BW6,AM6 AW2 BM5 BW3,AM7 AW3 BM6 BW4,AM8 AW4 BM7 BW5","AM2 AW6 BM1 BW7,AM3 AW7 BM2 BW8,AM4 AW8 BM3 BW1,AM5 AW1 BM4 BW2"];
+const R=["AW1 AW5 BW8 BW4,AW2 AW6 BW7 BW3,AW3 AW7 BW6 BW2,AW4 AW8 BW5 BW1","AM1 AM4 BM7 BM6,AM2 AM3 BM8 BM5,AM5 AM8 BM3 BM2,AM6 AM7 BM4 BM1","AM7 AW4 BM7 BW3,AM1 AW6 BM1 BW5,AM5 AW2 BM5 BW1,AM8 AW3 BM8 BW4","AM2 AW5 BM2 BW6,AM4 AW7 BM4 BW8,AM3 AW8 BM3 BW7,AM6 AW1 BM6 BW2","AW1 AW6 BW1 BW6,AW2 AW5 BW2 BW5,AW3 AW8 BW3 BW8,AW4 AW7 BW4 BW7","AM1 AM6 BM4 BM7,AM2 AM5 BM3 BM8,AM3 AM8 BM2 BM5,AM4 AM7 BM1 BM6","AM4 AW8 BM2 BW2,AM3 AW7 BM1 BW1,AM8 AW4 BM6 BW6,AM2 AW6 BM4 BW4","AM6 AW2 BM8 BW8,AM5 AW1 BM7 BW7,AM1 AW5 BM3 BW3,AM7 AW3 BM5 BW5","AW1 AW4 BW4 BW1,AW2 AW3 BW3 BW2,AW5 AW8 BW8 BW5,AW6 AW7 BW7 BW6","AM1 AM3 BM4 BM2,AM2 AM4 BM3 BM1,AM5 AM7 BM8 BM6,AM6 AM8 BM7 BM5","AM3 AW6 BM6 BW8,AM8 AW1 BM1 BW3,AM2 AW7 BM7 BW5,AM5 AW4 BM4 BW2","AM6 AW3 BM3 BW1,AM7 AW2 BM2 BW4,AM4 AW5 BM5 BW7,AM1 AW8 BM8 BW6","AW1 AW8 BW7 BW2,AW2 AW7 BW8 BW1,AW3 AW6 BW5 BW4,AW4 AW5 BW6 BW3","AM1 AM8 BM3 BM6,AM2 AM7 BM4 BM5,AM3 AM6 BM1 BM8,AM4 AM5 BM2 BM7","AM7 AW1 BM3 BW8,AM8 AW2 BM4 BW7,AM4 AW6 BM8 BW3,AM5 AW3 BM1 BW6","AM6 AW4 BM2 BW5,AM2 AW8 BM6 BW1,AM3 AW5 BM7 BW4,AM1 AW7 BM5 BW2","AW1 AW7 BW3 BW5,AW2 AW8 BW4 BW6,AW3 AW5 BW1 BW7,AW4 AW6 BW2 BW8","AM1 AM5 BM1 BM5,AM2 AM6 BM2 BM6,AM3 AM7 BM3 BM7,AM4 AM8 BM4 BM8","AM8 AW6 BM7 BW2,AM7 AW5 BM8 BW1,AM3 AW1 BM4 BW5,AM2 AW4 BM1 BW8","AM5 AW7 BM6 BW3,AM1 AW3 BM2 BW7,AM6 AW8 BM5 BW4,AM4 AW2 BM3 BW6"];
 const CARDS=[["half","Half Court","D",2,"Your side of the court is now half! Choose which half. Everywhere else is out!"],["kitchen","Kitchen King","O",2,"Your team may step into the Kitchen at any time during this rally (even volleying)."],["amputee","Amputee","O",1,"Opponents must play using their non-dominant hand."],["jackpot","Jackpot Point","O",2,"If you win the next point, it is worth THREE!"],["silent","Silent Mode","O",1,"Opponents cannot speak during the next rally."],["2v1","2v1","O",2,"Remove one opponent and play 2v1 for a single rally."],["replay","Replay","D",1,"Cancel the rally and replay the point."],["lava","Court is Lava","O",1,"Opponents cannot step into one half of their court (Kitchen is still safe). If they do, they lose one point. Pick which side."],["freeze","Freeze","O",1,"Freeze one opponent for a single rally: they can't move their feet."],["pickpocket","Pick-Pocket","O",1,"Steal one power card from your opponents."],["friendly","Too Friendly","O",1,"Opponents must tap paddles or high-five after every shot they make."],["blackmagic","Black Magic","D",1,"Cancel the opponent's power card."],["boss","Final Boss","O",2,"One player plays alone for 1 point. If they win, it is worth 3 points."],["heist","Grand Heist","O",3,"Swap score with opponents!"]].map(([id,n,k,p,d])=>({id,n,k,p,d}));
 const CB=Object.fromEntries(CARDS.map(c=>[c.id,c]));
-const BN={BW1:"Farah",BW2:"Ruzanna",BW3:"Melissa",BW4:"Jamie",BW5:"Razz",BW6:"Amelia",BW7:"Shasha",BW8:"Atiqah",BM1:"Ismail",BM2:"Evan",BM3:"Tharma",BM4:"Yahya",BM5:"Asyraf",BM6:"SSS",BM7:"Ahmed",BM8:"Dan"};
+const BN={"AW1": "Jenn", "AW2": "Kylie", "AW3": "Lush", "AW4": "Lai sin", "AW5": "Jeannette", "AW6": "Leonna", "AW7": "Sheena", "AW8": "Nicole", "AM1": "Wesley", "AM2": "Darren", "AM3": "Chris", "AM4": "David", "AM5": "Desmond", "AM6": "Amit", "AM7": "Steve", "AM8": "Arnold", "BW1": "Farah", "BW2": "Ruzanna", "BW3": "Melissa", "BW4": "Jamie", "BW5": "Razz", "BW6": "Amelia", "BW7": "Shasha", "BW8": "Atiqah", "BM1": "Ismail", "BM2": "Evan", "BM3": "Tharma", "BM4": "Yahya", "BM5": "Asyraf", "BM6": "Saw Soo Sen", "BM7": "Ahmed", "BM8": "Daniyal"};
 const CODES=[];for(const t of"AB")for(const g of"WM")for(let i=1;i<=8;i++)CODES.push(t+g+i);
 const DEF={teamA:"Pickle Before Sundown",teamB:"MBB",p:{}};
 for(const c of CODES)DEF.p[c]=BN[c]||(c[1]=="W"?"AWoman ":"AMan ")+c.slice(2);
@@ -309,7 +322,7 @@ async function connect(){
 
 /* ---------- render ---------- */
 let view="courts";
-function route(){view=(location.hash||"#courts").slice(1);if(!["courts","schedule","standings","players"].includes(view))view="courts";
+function route(){view=(location.hash||"#courts").slice(1);if(!["courts","schedule","matchups","standings","players"].includes(view))view="courts";
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+view));
   document.querySelectorAll("nav.tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===view));render(true)}
 addEventListener("hashchange",route);
@@ -319,7 +332,7 @@ function render(force){
   const ae=document.activeElement;
   if(!force&&ae&&ae.matches&&ae.matches(".sc input,#names input,.ni")){deferred=true;header();status();return}
   deferred=false;header();status();
-  if(view==="courts")courts();else if(view==="schedule")sched();else if(view==="standings")stand();else if(view==="players")names();
+  if(view==="courts")courts();else if(view==="schedule")sched();else if(view==="standings")stand();else if(view==="matchups")matchups();else if(view==="players")names();
 }
 document.addEventListener("focusout",()=>setTimeout(()=>{if(deferred)render(true)},0));
 
@@ -421,6 +434,36 @@ $("sched").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("
   if(e.key==="Escape"&&editId){editId=null;render(true);return}
   if(e.key==="Enter"&&e.target.matches(".row")&&!e.target.classList.contains("editing")){go(+e.target.dataset.r);location.hash="#courts"}});
 
+const KIND=m=>m.type.startsWith("Women")?"W":m.type.startsWith("Men")?"M":"X";
+function h2h(code){
+  const side=code[0],other=side==="A"?"B":"A",opp={},par={},tot={W:0,M:0,X:0};
+  for(const m of M){if(!m[side].includes(code))continue;const k=KIND(m),w=winner(m),fin=S[m.id]?.fin;tot[k]++;
+    for(const o of m[other]){const r=opp[o]||(opp[o]={W:0,M:0,X:0,win:0,loss:0,g:[]});r[k]++;r.g.push(m);if(fin&&w){w===side?r.win++:r.loss++}}
+    for(const p of m[side])if(p!==code){const r=par[p]||(par[p]={W:0,M:0,X:0,g:[]});r[k]++;r.g.push(m)}}
+  return{opp,par,tot}}
+function fillPick(){const sel=$("mp");if(sel.options.length)return;
+  const grp=t=>`<optgroup label="${esc(t==="A"?N.teamA:N.teamB)}">${CODES.filter(c=>c[0]===t).map(c=>`<option value="${c}">${esc(nm(c))}</option>`).join("")}</optgroup>`;
+  sel.innerHTML=grp("A")+grp("B");sel.value=LS.get("mp","BM7")}
+function matchups(){
+  fillPick();[...$("mp").options].forEach(o=>o.textContent=nm(o.value));
+  const me=$("mp").value,{opp,par,tot}=h2h(me),ot=me[0]==="A"?"B":"A";
+  const keep=$("mo").value;$("mo").innerHTML=`<option value="">Everyone</option>`+Object.keys(opp).sort((a,b)=>nm(a).localeCompare(nm(b))).map(c=>`<option value="${c}">${esc(nm(c))}</option>`).join("");
+  if(opp[keep])$("mo").value=keep;const vs=$("mo").value;
+  const z=n=>n?n:`<span class="z">0</span>`,K=me[1]==="M"?[["M","Men's"],["X","Mixed"]]:[["W","Women's"],["X","Mixed"]];
+  const th=K.map(k=>`<th>${k[1]}</th>`).join(""),td=r=>K.map(k=>`<td class="n">${z(r[k[0]])}</td>`).join("");
+  const rows=Object.entries(opp).filter(([c])=>!vs||c===vs).sort((a,b)=>(b[1].W+b[1].M+b[1].X)-(a[1].W+a[1].M+a[1].X)||nm(a[0]).localeCompare(nm(b[0])));
+  const games=vs?opp[vs].g:[];
+  $("mu").innerHTML=`<div class="mh"><h2><span class="dot" style="background:var(--${me[0].toLowerCase()})"></span>${esc(nm(me))}</h2><span class="st">${esc(me[0]==="A"?N.teamA:N.teamB)} · ${tot.W+tot.M+tot.X} games</span></div>
+  <div class="chipset">${K.map(k=>`<div class="cnt"><b>${tot[k[0]]}</b><span>${k[1]} doubles</span></div>`).join("")}</div>
+  <div class="tg">
+   <div class="tc"><h3>Plays against${vs?"":` <span class="st">(${rows.length} opponents)</span>`}</h3><table class="h2h"><tr><th>Opponent</th>${th}<th>Total</th><th>W–L</th></tr>
+   ${rows.map(([c,r])=>`<tr><td>${esc(nm(c))}</td>${td(r)}<td class="n"><b>${r.M+r.W+r.X}</b></td><td class="vs">${r.win+r.loss?`${r.win}–${r.loss}`:"–"}</td></tr>`).join("")}</table></div>
+   ${vs?`<div class="tc"><h3>Their games</h3><table><tr><th>Round</th><th>Event</th><th>Court</th><th>Result</th></tr>${games.map(m=>{const s=S[m.id],w=winner(m);return`<tr><td>R${m.r}</td><td>${esc(m.type)}</td><td>${m.c}</td><td class="vs">${s&&s.fin?`${s.a}–${s.b} · ${w===me[0]?"won":w?"lost":"tied"}`:stt(m)==="live"?"Live":"Not played"}</td></tr>`}).join("")}</table></div>`:
+   `<div class="tc"><h3>Plays with</h3><table class="h2h"><tr><th>Partner</th>${th}<th>Total</th></tr>${Object.entries(par).sort((a,b)=>b[1].g.length-a[1].g.length).map(([c,r])=>`<tr><td>${esc(nm(c))}</td>${td(r)}<td class="n"><b>${r.g.length}</b></td></tr>`).join("")}</table></div>`}
+  </div>`;
+}
+$("mp").addEventListener("change",()=>{LS.set("mp",$("mp").value);$("mo").value="";matchups()});
+$("mo").addEventListener("change",()=>matchups());
 function stand(){
   const T=totals(),tot=T.A.w+T.B.w||1,pt=T.A.p+T.B.p||1;
   const bar=(a,b,ta,tb)=>`<div class="bar"><div class="A" style="width:${a/ta*100}%">${a||""}</div><div class="B" style="width:${b/ta*100}%">${b||""}</div></div>`;
