@@ -1,10 +1,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // One document per game: r1c1 … r20c4
+    // One document per game: r1c1 … r24c4
     match /scores/{id} {
       allow read: if true;
-      allow create, update: if id.matches('r([1-9]|1[0-9]|20)c[1-4]')
+      allow create, update: if id.matches('r([1-9]|1[0-9]|2[0-4])c[1-4]')
         && request.resource.data.keys().hasOnly(['a', 'b', 'fin', 't', 's', 'pa', 'pb'])
         && request.resource.data.a is int && request.resource.data.a >= 0 && request.resource.data.a < 100
         && request.resource.data.b is int && request.resource.data.b >= 0 && request.resource.data.b < 100
